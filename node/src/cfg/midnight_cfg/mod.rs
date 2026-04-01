@@ -100,12 +100,18 @@ pub struct MidnightCfg {
 	/// Job name label to include with pushed metrics.
 	/// Default: "midnight-node"
 	pub prometheus_push_job_name: Option<String>,
+
+	/// Blockfrost API URL (e.g. http://localhost:3000 for Dolos)
+	pub blockfrost_url: Option<String>,
+
+	/// Blockfrost API Key (optional for Dolos)
+	pub blockfrost_api_key: Option<String>,
 }
 
 fn main_chain_follower_vars(cfg: &MidnightCfg) -> Result<(), validation::Error> {
 	let missing = |field: &str| {
 		validation::Error::Custom(format!(
-			"{field} must be defined if ariadne is enabled (i.e. if use_main_chain_follower_mock is false)"
+			"{field} must be defined if ariadne is enabled and db-sync is used"
 		))
 	};
 
@@ -117,17 +123,22 @@ fn main_chain_follower_vars(cfg: &MidnightCfg) -> Result<(), validation::Error> 
 			));
 		}
 	} else {
-		if cfg.db_sync_postgres_connection_string.is_none() {
-			return Err(missing("db_sync_postgres_connection_string"));
-		}
-		if cfg.cardano_security_parameter.is_none() {
-			return Err(missing("cardano_security_parameter"));
-		}
-		if cfg.cardano_active_slots_coeff.is_none() {
-			return Err(missing("cardano_active_slots_coeff"));
-		}
-		if cfg.block_stability_margin.is_none() {
-			return Err(missing("block_stability_margin"));
+		if cfg.blockfrost_url.is_none() {
+			if cfg.db_sync_postgres_connection_string.is_none() {
+				return Err(validation::Error::Custom(
+					"Either db_sync_postgres_connection_string or blockfrost_url must be defined"
+						.to_string(),
+				));
+			}
+			if cfg.cardano_security_parameter.is_none() {
+				return Err(missing("cardano_security_parameter"));
+			}
+			if cfg.cardano_active_slots_coeff.is_none() {
+				return Err(missing("cardano_active_slots_coeff"));
+			}
+			if cfg.block_stability_margin.is_none() {
+				return Err(missing("block_stability_margin"));
+			}
 		}
 	}
 	Ok(())

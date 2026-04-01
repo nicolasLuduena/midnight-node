@@ -26,6 +26,9 @@ pub mod db;
 #[cfg(feature = "std")]
 pub mod data_source;
 
+#[cfg(feature = "blockfrost")]
+pub mod blockfrost;
+
 #[cfg(feature = "std")]
 pub use {
 	data_source::{

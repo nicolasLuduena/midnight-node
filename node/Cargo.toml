@@ -170,3 +170,4 @@ try-runtime = ["midnight-node-runtime/try-runtime"]
 experimental = [
     #"sp-block-rewards",
 ]
+blockfrost = ["midnight-primitives-mainchain-follower/blockfrost"]

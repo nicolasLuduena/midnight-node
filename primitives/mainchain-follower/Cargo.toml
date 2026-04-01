@@ -32,13 +32,29 @@ partner-chains-plutus-data = { workspace = true, optional = true }
 figment = { workspace = true, optional = true }
 lru = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["full"], optional = true }
+reqwest = { workspace = true, features = ["json"], optional = true }
+hex = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+bech32 = { version = "0.11.0", optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["full"]}
 
 [features]
 default = ["std"]
+blockfrost = [
+    "std",
+    "reqwest",
+    "hex",
+    "serde",
+    "serde_json",
+    "tokio",
+    "itertools",
+    "futures",
+    "bech32",
+]
 std = [
     "parity-scale-codec/std",
     "sp-runtime/std",

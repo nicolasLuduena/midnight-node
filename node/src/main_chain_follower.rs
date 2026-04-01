@@ -39,6 +39,14 @@ use midnight_primitives_mainchain_follower::{
 	MidnightCNightObservationDataSource, MidnightCNightObservationDataSourceImpl,
 };
 
+#[cfg(feature = "blockfrost")]
+use midnight_primitives_mainchain_follower::blockfrost::{
+	client::BlockfrostClient,
+	cnight::BlockfrostCNightDataSource,
+	authority::BlockfrostAuthorityDataSource,
+	candidates::BlockfrostCandidatesDataSource,
+};
+
 // TODO: Decide if it should be experimental
 // #[cfg(feature = "experimental")]
 
@@ -162,6 +170,18 @@ pub async fn create_cached_data_sources(
 	cfg: MidnightCfg,
 	metrics_opt: Option<McFollowerMetrics>,
 ) -> Result<DataSources, Box<dyn Error + Send + Sync + 'static>> {
+	if let Some(blockfrost_url) = cfg.blockfrost_url.clone() {
+		log::info!("Using Blockfrost for main chain data");
+		#[cfg(feature = "blockfrost")]
+		{
+			return create_blockfrost_data_sources(cfg, &blockfrost_url).await;
+		}
+		#[cfg(not(feature = "blockfrost"))]
+		{
+			return Err("Blockfrost support is not enabled in this build. Recompile with --features blockfrost".into());
+		}
+	}
+
 	let postgres_uri = &cfg
 		.db_sync_postgres_connection_string
 		.ok_or(missing("db_sync_postgres_connection_string"))?;
@@ -251,6 +271,38 @@ pub async fn create_cached_data_sources(
 		cnight_observation: Arc::new(cnight_observation),
 		bridge: Arc::new(bridge),
 		federated_authority_observation: Arc::new(federated_authority_observation),
+	})
+}
+
+#[cfg(feature = "blockfrost")]
+pub async fn create_blockfrost_data_sources(
+	cfg: MidnightCfg,
+	blockfrost_url: &str,
+) -> Result<DataSources, Box<dyn Error + Send + Sync + 'static>> {
+	log::info!("Initializing Blockfrost main chain follower (URL: {blockfrost_url})");
+	let client = BlockfrostClient::new(
+		blockfrost_url.to_string(),
+		cfg.blockfrost_api_key.clone(),
+	);
+
+	let authority_selection = Arc::new(BlockfrostCandidatesDataSource::new(client.clone()));
+	let cnight_observation = Arc::new(BlockfrostCNightDataSource::new(client.clone()));
+	let federated_authority_observation = Arc::new(BlockfrostAuthorityDataSource::new(client.clone()));
+
+	// Mocks for data sources not yet implemented with Blockfrost
+	// In a real migration, these would also be ported to Blockfrost.
+	let block_mock = Arc::new(BlockDataSourceMock::new(cfg.mc_epoch_duration_millis as u32));
+	let mc_hash = Arc::new(McHashDataSourceMock::new(block_mock.clone()));
+	let sidechain_rpc = Arc::new(SidechainRpcDataSourceMock::new(block_mock));
+	let bridge = Arc::new(TokenBridgeDataSourceMock::<BridgeRecipient>::new());
+
+	Ok(DataSources {
+		sidechain_rpc,
+		mc_hash,
+		authority_selection,
+		cnight_observation,
+		bridge,
+		federated_authority_observation,
 	})
 }
 
